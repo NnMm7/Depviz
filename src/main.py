@@ -9,8 +9,7 @@ from config import Config, ConfigError, build_config, parse_args, print_config
 from fetcher import FetchError, fetch_package_json
 from graph import Graph
 from npm_parser import extract_direct_dependencies, extract_package_name
-from test_repo import TestRepoError, load_graph_from_file
-
+from test_repo import RepoError, load_graph_from_file
 
 def _print_dfs_tree(graph: Graph, root: str, max_depth: int, exclude: str | None = None) -> None:
     """Выводит дерево обхода в консоль."""
@@ -39,7 +38,6 @@ def _print_dfs_tree(graph: Graph, root: str, max_depth: int, exclude: str | None
     _dfs_print(root, 0)
     print(f"\nОбход завершен. Всего узлов: {len(visited)}.")
 
-
 def _load_graph_real(config: Config) -> Graph:
     """Загружает граф из реального package.json."""
     package_json = fetch_package_json(config.source)
@@ -49,7 +47,6 @@ def _load_graph_real(config: Config) -> Graph:
     for dep in extract_direct_dependencies(package_json):
         graph.add_edge(root, dep)
     return graph
-
 
 def run_stage_three(config: Config) -> int:
     """Строит граф и выполняет DFS-обход."""
@@ -61,7 +58,7 @@ def run_stage_three(config: Config) -> int:
                 graph.add_node(config.package)
         else:
             graph = _load_graph_real(config)
-    except (FetchError, TestRepoError, ValueError) as error:
+    except (FetchError, RepoError, ValueError) as error:
         print(f"Ошибка сбора данных: {error}", file=sys.stderr)
         return 4
 
@@ -73,7 +70,6 @@ def run_stage_three(config: Config) -> int:
     )
     return 0
 
-
 def main(argv: list[str] | None = None) -> int:
     """Точка входа приложения."""
     args = parse_args(argv)
@@ -83,7 +79,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Ошибка конфигурации: {error}", file=sys.stderr)
         return 2
     return run_stage_three(config)
-
 
 if __name__ == "__main__":
     raise SystemExit(main())

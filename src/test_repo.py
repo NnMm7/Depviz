@@ -3,13 +3,10 @@
 Формат: строки вида "A B C" означают рёбра A->B, A->C.
 Пакеты — большие латинские буквы.
 """
-
 from graph import Graph
-
 
 class RepoError(ValueError):
     """Ошибка разбора файла-описания графа."""
-
 
 def load_graph_from_file(path: str) -> Graph:
     """Строит граф из текстового файла."""
@@ -21,7 +18,6 @@ def load_graph_from_file(path: str) -> Graph:
                 continue
             _parse_line(graph, line, line_number, path)
     return graph
-
 
 def _parse_line(graph: Graph, line: str, line_number: int, path: str) -> None:
     """Разбирает одну строку файла."""
