@@ -31,6 +31,6 @@ CLI-приложение для визуализации графа зависи
 npm install
 
 Запустить напрямую:
-python src/main.py --package express --source dummy
+python src/main.py --package express --source https://registry.npmjs.org
 Запуск тестов:
 python -m pytest tests/ -v
