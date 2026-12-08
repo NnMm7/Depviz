@@ -31,6 +31,6 @@ CLI-приложение для визуализации графа зависи
 npm install
 
 Запустить напрямую:
-python src/main.py --package express --source https://raw.githubusercontent.com/expressjs/express/master/package.json
+python src/main.py --package express --source dummy
 Запуск тестов:
 python -m pytest tests/ -v
