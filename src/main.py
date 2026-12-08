@@ -6,12 +6,28 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from config import Config, ConfigError, build_config, parse_args, print_config
-from fetcher import FetchError, fetch_package_json
+from fetcher import FetchError, fetch_package_metadata
 from graph import Graph
-from npm_parser import extract_direct_dependencies, extract_package_name
 from test_repo import RepoError, load_graph_from_file
 
-def _print_dfs_tree(graph: Graph, root: str, max_depth: int, exclude: str | None = None) -> None:
+def _build_graph_from_npm(graph: Graph, package_name: str, version: str, depth: int, max_depth: int):
+    """Рекурсивно (DFS) собирает граф зависимостей из npm registry."""
+    if depth > max_depth:
+        return
+    
+    graph.add_node(package_name)
+    
+    try:
+        metadata = fetch_package_metadata(package_name, version)
+    except FetchError:
+        return 
+
+    deps = metadata.get("dependencies", {})
+    for dep_name in deps.keys():
+        graph.add_edge(package_name, dep_name)
+        _build_graph_from_npm(graph, dep_name, "latest", depth + 1, max_depth)
+
+def _print_dfs_tree(graph: Graph, root: str, max_depth: int):
     """Выводит дерево обхода в консоль."""
     print("\n=== Анализ графа зависимостей (DFS) ===")
     print(f"Стартовый узел: {root}")
@@ -21,8 +37,6 @@ def _print_dfs_tree(graph: Graph, root: str, max_depth: int, exclude: str | None
     def _dfs_print(node: str, depth: int, prefix: str = "") -> None:
         if depth > max_depth:
             print(f"{prefix}└── {node} (лимит глубины)")
-            return
-        if exclude and exclude in node and node != root:
             return
         if node in visited:
             print(f"{prefix}└── {node} (цикл/посещен)")
@@ -38,40 +52,29 @@ def _print_dfs_tree(graph: Graph, root: str, max_depth: int, exclude: str | None
     _dfs_print(root, 0)
     print(f"\nОбход завершен. Всего узлов: {len(visited)}.")
 
-def _load_graph_real(config: Config) -> Graph:
-    """Загружает граф из реального package.json."""
-    package_json = fetch_package_json(config.source)
-    root = extract_package_name(package_json)
-    graph = Graph()
-    graph.add_node(root)
-    for dep in extract_direct_dependencies(package_json):
-        graph.add_edge(root, dep)
-    return graph
-
 def run_stage_three(config: Config) -> int:
-    """Строит граф и выполняет DFS-обход."""
     print_config(config)
-    try:
-        if config.test_mode:
+    graph = Graph()
+    
+    if config.test_mode:
+        try:
             graph = load_graph_from_file(config.source)
             if config.package not in graph.adjacency:
                 graph.add_node(config.package)
-        else:
-            graph = _load_graph_real(config)
-    except (FetchError, RepoError, ValueError) as error:
-        print(f"Ошибка сбора данных: {error}", file=sys.stderr)
-        return 4
+        except (RepoError, ValueError) as error:
+            print(f"Ошибка сбора данных: {error}", file=sys.stderr)
+            return 4
+    else:
+        try:
+            _build_graph_from_npm(graph, config.package, config.version, 0, config.max_depth)
+        except Exception as e:
+            print(f"Ошибка: {e}", file=sys.stderr)
+            return 4
 
-    _print_dfs_tree(
-        graph,
-        root=config.package,
-        max_depth=config.max_depth,
-        exclude=config.package if config.test_mode else None,
-    )
+    _print_dfs_tree(graph, config.package, config.max_depth)
     return 0
 
 def main(argv: list[str] | None = None) -> int:
-    """Точка входа приложения."""
     args = parse_args(argv)
     try:
         config = build_config(args)
