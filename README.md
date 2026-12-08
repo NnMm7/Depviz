@@ -30,6 +30,6 @@
 ```bat
 run.bat
 Запустить напрямую:
-python src/main.py --package express --source https://raw.githubusercontent.com/expressjs/express/master/package.json
+python src/main.py --package express --source dummy --max-depth 2
 Запуск тестов:
-python -m pytest tests/ -v
+python src/main.py --package A --source tests/fixtures/cycle.txt --test-mode --max-depth 10
